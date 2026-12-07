@@ -1,8 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useState } from 'react';
+import AuthShell from '@/components/auth/AuthShell';
 import { supabase } from '@/lib/supabaseClient';
+import { errorMessage } from '@/lib/shop';
 
 export default function LoginClient() {
   const router = useRouter();
@@ -14,69 +17,65 @@ export default function LoginClient() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const login = async () => {
+  const login = async (e: React.FormEvent) => {
+    e.preventDefault();
     setLoading(true);
     setErrorMsg(null);
-
     try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
-
       router.replace(from === 'admin' ? '/admin' : '/store');
     } catch (e: unknown) {
-      const msg = (e as { message?: string })?.message ?? 'Erro ao fazer login.';
-      setErrorMsg(msg);
+      setErrorMsg(errorMessage(e, 'Erro ao fazer login.'));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <section className="min-h-screen bg-[#F8F8F8] flex items-center justify-center px-4">
-      <div className="bg-white rounded-2xl shadow p-6 w-full max-w-sm">
-        <h1 className="text-2xl font-extrabold text-aviva-blue">Login</h1>
-        <p className="text-sm text-gray-800 mt-1">Acesse sua conta.</p>
-
-        {errorMsg && (
-          <div className="mt-4 bg-red-50 border border-red-200 text-red-700 rounded-xl p-3 text-sm">
-            {errorMsg}
-          </div>
-        )}
-
-        <div className="mt-5 grid gap-3">
+    <AuthShell title='Entrar' subtitle='Acesse sua conta para comprar e acompanhar seus pedidos.'>
+      <form onSubmit={login} className='grid gap-4'>
+        {errorMsg && <p className='aviso-erro'>{errorMsg}</p>}
+        <div>
+          <label htmlFor='login-email' className='rotulo'>
+            E-mail
+          </label>
           <input
-            className="border rounded-xl p-3 outline-none"
-            placeholder="E-mail"
+            id='login-email'
+            type='email'
+            required
+            autoComplete='email'
+            className='campo'
+            placeholder='voce@email.com'
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
+        </div>
+        <div>
+          <label htmlFor='login-senha' className='rotulo'>
+            Senha
+          </label>
           <input
-            className="border rounded-xl p-3 outline-none"
-            placeholder="Senha"
-            type="password"
+            id='login-senha'
+            type='password'
+            required
+            autoComplete='current-password'
+            className='campo'
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
-
-          <button
-            onClick={login}
-            disabled={loading}
-            className="bg-aviva-blue hover:bg-blue-600 text-white py-3 rounded-xl font-extrabold disabled:opacity-60"
-          >
-            {loading ? 'Entrando...' : 'Entrar'}
-          </button>
-
-          <button
-            onClick={() => router.push('/register')}
-            className="border border-gray-200 hover:bg-gray-50 text-gray-900 font-extrabold py-3 rounded-xl"
-          >
-            Criar conta
-          </button>
         </div>
-      </div>
-    </section>
+        <button type='submit' disabled={loading} className='btn btn-aviva btn-lg mt-2'>
+          {loading ? 'Entrando…' : 'Entrar'}
+        </button>
+      </form>
+
+      <p className='mt-8 text-center text-sm text-tinta-suave'>
+        Ainda não tem conta?{' '}
+        <Link href='/register' className='font-semibold text-aviva-escuro hover:underline'>
+          Criar conta
+        </Link>
+      </p>
+    </AuthShell>
   );
 }

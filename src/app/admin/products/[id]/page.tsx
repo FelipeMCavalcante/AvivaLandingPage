@@ -1,40 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
+import { RefreshCw } from 'lucide-react';
 import { useParams, useRouter } from 'next/navigation';
-import { supabase } from '@/lib/supabaseClient';
+import { useCallback, useEffect, useState } from 'react';
+import PageHeader from '@/components/admin/PageHeader';
 import ProductForm from '@/app/admin/products/ui/ProductForm';
+import { supabase } from '@/lib/supabaseClient';
+import { PRODUCT_COLUMNS, normalizeProduct } from '@/lib/shop';
 import type { Product, ProductType } from '@/app/_types/shop';
-
-type Row = Record<string, unknown>;
-
-function asString(v: unknown, fallback = ''): string {
-  return typeof v === 'string' ? v : fallback;
-}
-function asNumber(v: unknown, fallback = 0): number {
-  return typeof v === 'number' ? v : Number(v ?? fallback) || fallback;
-}
-function asBool(v: unknown, fallback = false): boolean {
-  return typeof v === 'boolean' ? v : fallback;
-}
-function asStringArray(v: unknown): string[] {
-  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
-}
-
-function normalizeProduct(row: Row): Product {
-  return {
-    id: asString(row.id),
-    name: asString(row.name),
-    description: asString(row.description),
-    price: asNumber(row.price),
-    type: (asString(row.type) as ProductType) || 'outro',
-    images: asStringArray(row.images),
-    sizes: Array.isArray(row.sizes) ? asStringArray(row.sizes) : null,
-    active: asBool(row.active, true),
-    created_at: asString(row.created_at),
-  };
-}
 
 export default function AdminEditProductPage() {
   const router = useRouter();
@@ -48,25 +21,17 @@ export default function AdminEditProductPage() {
 
   const load = useCallback(async () => {
     if (!id) return;
-
     setLoading(true);
     setErr(null);
 
-    const res = await supabase
-      .from('products')
-      .select('id,name,description,price,type,images,sizes,active,created_at')
-      .eq('id', id)
-      .single();
+    const res = await supabase.from('products').select(PRODUCT_COLUMNS).eq('id', id).single();
 
     if (res.error) {
       setErr(res.error.message);
       setProduct(null);
-      setLoading(false);
-      return;
+    } else {
+      setProduct(normalizeProduct(res.data as unknown as Record<string, unknown>));
     }
-
-    const row = res.data as unknown as Row;
-    setProduct(normalizeProduct(row));
     setLoading(false);
   }, [id]);
 
@@ -84,7 +49,6 @@ export default function AdminEditProductPage() {
     active: boolean;
   }) => {
     if (!id) return;
-
     setSaving(true);
     setErr(null);
 
@@ -112,46 +76,30 @@ export default function AdminEditProductPage() {
   };
 
   return (
-    <section className="min-h-screen bg-[#F8F8F8]">
-      <header className="bg-white shadow-sm px-6 py-4 flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-extrabold text-aviva-blue">Editar produto</h1>
-          <p className="text-sm text-gray-800">Atualize os dados do produto.</p>
-        </div>
-
-        <div className="flex gap-2">
-          <Link
-            href="/admin/products"
-            className="px-4 py-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-gray-900 font-semibold"
-          >
-            Voltar
-          </Link>
-          <button
-            onClick={load}
-            className="px-4 py-2 rounded-xl bg-aviva-blue hover:bg-blue-600 text-white font-extrabold"
-          >
-            Recarregar
+    <>
+      <PageHeader
+        title={product?.name || 'Editar produto'}
+        subtitle='Atualize os dados do produto.'
+        back={{ href: '/admin/products', label: 'Produtos' }}
+        actions={
+          <button type='button' onClick={() => void load()} className='btn btn-vazado'>
+            <RefreshCw className='h-4 w-4' /> Recarregar
           </button>
-        </div>
-      </header>
-
-      <div className="px-6 py-8 md:px-16">
-        {err && (
-          <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-4 mb-6">
-            {err}
-          </div>
-        )}
-
+        }
+      />
+      <div className='px-5 py-8 sm:px-8 lg:px-10'>
+        {err && <p className='aviso-erro mb-6'>{err}</p>}
         {loading ? (
-          <div className="bg-white rounded-2xl shadow p-6 text-gray-800">Carregando...</div>
-        ) : !product ? (
-          <div className="bg-white rounded-2xl shadow p-6 text-gray-800">
-            Produto não encontrado.
+          <div className='grid gap-6 xl:grid-cols-[1.5fr_1fr]'>
+            <div className='h-96 animate-pulse rounded-2xl bg-white' />
+            <div className='h-64 animate-pulse rounded-2xl bg-white' />
           </div>
+        ) : !product ? (
+          <p className='cartao p-10 text-center text-tinta-suave'>Produto não encontrado.</p>
         ) : (
-          <ProductForm initial={product} onSubmit={onSubmit} saving={saving} />
+          <ProductForm key={product.id + product.created_at} initial={product} onSubmit={onSubmit} saving={saving} />
         )}
       </div>
-    </section>
+    </>
   );
 }

@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { getProductById, Product } from '../_services/products';
+import { useEffect, useState } from 'react';
 import ProductView from '../_components/ProductView';
+import { getProductById, Product } from '../_services/products';
 
 export default function ProductPage() {
   const params = useParams<{ id: string }>();
@@ -13,20 +15,44 @@ export default function ProductPage() {
   useEffect(() => {
     (async () => {
       try {
-        const p = await getProductById(params.id);
-        setProduct(p);
+        setProduct(await getProductById(params.id));
+      } catch {
+        setProduct(null);
       } finally {
         setLoading(false);
       }
     })();
   }, [params.id]);
 
-  if (loading) return <div className="p-6 text-aviva-blue font-semibold">Carregando...</div>;
-  if (!product) return <div className="p-6 text-red-600 font-semibold">Produto não encontrado.</div>;
-
   return (
-    <div className="min-h-screen bg-[#F8F8F8] px-6 py-8 md:px-24">
-      <ProductView product={product} mode="page" />
+    <div className='bg-white'>
+      <div className='container-aviva pt-6'>
+        <Link
+          href='/store'
+          className='inline-flex items-center gap-1.5 text-sm text-tinta-suave transition hover:text-tinta'
+        >
+          <ArrowLeft className='h-4 w-4' /> Todos os produtos
+        </Link>
+      </div>
+
+      {loading ? (
+        <div className='container-aviva grid gap-8 py-10 lg:grid-cols-2'>
+          <div className='aspect-square animate-pulse rounded-3xl bg-papel-2' />
+          <div className='space-y-4'>
+            <div className='h-10 w-3/4 animate-pulse rounded bg-papel-2' />
+            <div className='h-6 w-1/4 animate-pulse rounded bg-papel-2' />
+          </div>
+        </div>
+      ) : !product ? (
+        <div className='container-aviva py-24 text-center'>
+          <p className='font-display text-2xl'>Produto não encontrado.</p>
+          <Link href='/store' className='btn btn-tinta mt-6'>
+            Voltar para a loja
+          </Link>
+        </div>
+      ) : (
+        <ProductView product={product} mode='page' />
+      )}
     </div>
   );
 }

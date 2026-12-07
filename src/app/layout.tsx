@@ -1,17 +1,9 @@
-import type { Metadata } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
+import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
+import '@fontsource-variable/onest';
+import '@fontsource/instrument-serif/400.css';
+import '@fontsource/instrument-serif/400-italic.css';
 import './globals.css';
-
-const geistSans = Geist({
-  variable: '--font-geist-sans',
-  subsets: ['latin'],
-});
-
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
-  subsets: ['latin'],
-});
 
 const ozikBold = localFont({
   src: '../../src/fonts/OZIK-Bold.otf',
@@ -29,8 +21,23 @@ const neueMachinaLight = localFont({
 });
 
 export const metadata: Metadata = {
-  title: 'Aviva',
-  description: 'Movimento Aviva',
+  title: {
+    default: 'Movimento Aviva — Paróquia Nossa Senhora da Glória',
+    template: '%s · Movimento Aviva',
+  },
+  description:
+    'Movimento católico de evangelização de jovens da Paróquia Nossa Senhora da Glória, em Fortaleza-CE. Louvor, formação e adoração.',
+  openGraph: {
+    title: 'Movimento Aviva',
+    description: 'Reavivar a chama do dom de Deus com louvor, formação e adoração.',
+    images: ['/img/og.jpg'],
+    locale: 'pt_BR',
+    type: 'website',
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#0A1130',
 };
 
 export default function RootLayout({
@@ -39,15 +46,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang='en'>
+    <html lang='pt-BR'>
       <body
-        className={[
-          geistSans.variable,
-          geistMono.variable,
-          ozikBold.variable,
-          neueMachinaBold.variable,
-          neueMachinaLight.variable,
-        ].join(' ')}
+        className={[ozikBold.variable, neueMachinaBold.variable, neueMachinaLight.variable].join(
+          ' '
+        )}
       >
         {children}
       </body>

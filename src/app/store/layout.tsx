@@ -1,6 +1,7 @@
 'use client';
 
 import { CartProvider } from './_context/CartContext';
+import StoreChrome from './_components/StoreChrome';
 
 export default function StoreLayout({
   children,
@@ -11,7 +12,7 @@ export default function StoreLayout({
 }) {
   return (
     <CartProvider>
-      {children}
+      <StoreChrome>{children}</StoreChrome>
       {modal}
     </CartProvider>
   );

@@ -1,247 +1,226 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import SafeImg from '@/components/ui/SafeImg';
+import { ArrowRight, Plus, RefreshCw } from 'lucide-react';
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import PageHeader from '@/components/admin/PageHeader';
+import StatusBadge from '@/components/ui/StatusBadge';
 import { supabase } from '@/lib/supabaseClient';
-import type { Order, Product, OrderItem } from '@/app/_types/shop';
+import {
+  ORDER_COLUMNS,
+  PLACEHOLDER_IMG,
+  PRODUCT_COLUMNS,
+  PRODUCT_TYPE_LABEL,
+  errorMessage,
+  formatBRL,
+  formatDateTime,
+  normalizeOrder,
+  normalizeProduct,
+} from '@/lib/shop';
+import { cn } from '@/lib/utils';
+import type { Order, Product } from '@/app/_types/shop';
 
 type Row = Record<string, unknown>;
 
-function asString(v: unknown, fallback = ''): string {
-  return typeof v === 'string' ? v : fallback;
-}
-function asNumber(v: unknown, fallback = 0): number {
-  return typeof v === 'number' ? v : Number(v ?? fallback) || fallback;
-}
-function asBool(v: unknown, fallback = false): boolean {
-  return typeof v === 'boolean' ? v : fallback;
-}
-function asItems(v: unknown): OrderItem[] {
-  if (!Array.isArray(v)) return [];
-  return v.map((it) => {
-    const r = (it ?? {}) as Row;
-    return { id: asString(r.id), name: asString(r.name), price: asNumber(r.price), size: typeof r.size === 'string' ? r.size : null };
-  });
-}
-
-function normalizeOrder(row: Row): Order {
-  return {
-    id: asString(row.id),
-    created_at: asString(row.created_at),
-    total: asNumber(row.total),
-    status: asString(row.status, 'aguardando comprovante'),
-    customer_name: asString(row.customer_name, 'Cliente'),
-    customer_phone: row.customer_phone === null || typeof row.customer_phone === 'string' ? row.customer_phone : null,
-    items: asItems(row.items),
-  };
-}
-
-function normalizeProduct(row: Row): Product {
-  return {
-    id: asString(row.id),
-    name: asString(row.name),
-    description: asString(row.description),
-    price: asNumber(row.price),
-    type: (asString(row.type) as Product['type']) || 'outro',
-    images: Array.isArray(row.images) ? (row.images as unknown[]).filter((x): x is string => typeof x === 'string') : [],
-    sizes: Array.isArray(row.sizes) ? (row.sizes as unknown[]).filter((x): x is string => typeof x === 'string') : null,
-    active: asBool(row.active, true),
-    created_at: asString(row.created_at),
-  };
-}
-
 export default function AdminHomePage() {
-  const router = useRouter();
-
   const [loading, setLoading] = useState(true);
   const [orders, setOrders] = useState<Order[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [err, setErr] = useState<string | null>(null);
+  const [statuses, setStatuses] = useState<string[]>([]);
+  const [activeCount, setActiveCount] = useState(0);
 
-  const stats = useMemo(() => {
-    const totalOrders = orders.length;
-    const awaiting = orders.filter((o) => o.status === 'aguardando comprovante').length;
-    const preparing = orders.filter((o) => o.status === 'em separação').length;
-    const delivered = orders.filter((o) => o.status === 'entregue').length;
-    const activeProducts = products.filter((p) => p.active).length;
+  const stats = useMemo(
+    () => ({
+      totalOrders: statuses.length,
+      awaiting: statuses.filter((s) => s === 'aguardando comprovante').length,
+      preparing: statuses.filter((s) => s === 'em separação').length,
+      delivered: statuses.filter((s) => s === 'entregue').length,
+      activeProducts: activeCount,
+    }),
+    [statuses, activeCount]
+  );
 
-    return { totalOrders, awaiting, preparing, delivered, activeProducts };
-  }, [orders, products]);
-
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setErr(null);
-
     try {
-      const [ordersRes, prodRes] = await Promise.all([
-        supabase
-          .from('orders')
-          .select('id,created_at,total,status,customer_name,customer_phone,items')
-          .order('created_at', { ascending: false })
-          .limit(8),
-        supabase
-          .from('products')
-          .select('id,name,description,price,type,images,sizes,active,created_at')
-          .order('created_at', { ascending: false })
-          .limit(8),
+      const [ordersRes, prodRes, statusRes, activeRes] = await Promise.all([
+        supabase.from('orders').select(ORDER_COLUMNS).order('created_at', { ascending: false }).limit(8),
+        supabase.from('products').select(PRODUCT_COLUMNS).order('created_at', { ascending: false }).limit(8),
+        supabase.from('orders').select('status'),
+        supabase.from('products').select('id', { count: 'exact', head: true }).eq('active', true),
       ]);
-
       if (ordersRes.error) throw ordersRes.error;
       if (prodRes.error) throw prodRes.error;
-
+      if (statusRes.error) throw statusRes.error;
+      setStatuses(((statusRes.data ?? []) as Row[]).map((r) => String(r.status ?? '')));
+      setActiveCount(activeRes.count ?? 0);
       setOrders(((ordersRes.data ?? []) as Row[]).map(normalizeOrder));
       setProducts(((prodRes.data ?? []) as Row[]).map(normalizeProduct));
     } catch (e: unknown) {
-      const msg = (e as { message?: string })?.message ?? 'Erro ao carregar dados do admin.';
-      setErr(msg);
+      setErr(errorMessage(e, 'Erro ao carregar dados do admin.'));
       setOrders([]);
       setProducts([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void load();
-  }, []);
-
-  const logout = async () => {
-    await supabase.auth.signOut();
-    router.replace('/store');
-  };
+  }, [load]);
 
   return (
-    <section className="min-h-screen bg-[#F8F8F8]">
-      <header className="bg-white shadow-sm px-6 py-4 flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-extrabold text-aviva-blue">Admin • Loja Aviva</h1>
-          <p className="text-sm text-gray-800">Gerencie produtos e acompanhe pedidos.</p>
+    <>
+      <PageHeader
+        title='Visão geral'
+        subtitle='Gerencie produtos e acompanhe pedidos da Loja Aviva.'
+        actions={
+          <>
+            <button type='button' onClick={() => void load()} className='btn btn-vazado'>
+              <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} />
+              Recarregar
+            </button>
+            <Link href='/admin/products/new' className='btn btn-aviva'>
+              <Plus className='h-4 w-4' /> Novo produto
+            </Link>
+          </>
+        }
+      />
+
+      <div className='space-y-8 px-5 py-8 sm:px-8 lg:px-10'>
+        {err && <p className='aviso-erro'>{err}</p>}
+
+        <div className='grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5'>
+          <Stat title='Pedidos' value={stats.totalOrders} loading={loading} destaque />
+          <Stat title='Aguardando comprovante' value={stats.awaiting} loading={loading} />
+          <Stat title='Em separação' value={stats.preparing} loading={loading} />
+          <Stat title='Entregues' value={stats.delivered} loading={loading} />
+          <Stat title='Produtos ativos' value={stats.activeProducts} loading={loading} />
         </div>
 
-        <div className="flex gap-2">
-          <button
-            onClick={() => router.push('/store')}
-            className="px-4 py-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-gray-900 font-semibold"
-          >
-            Voltar para Store
-          </button>
-          <button
-            onClick={logout}
-            className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold"
-          >
-            Sair
-          </button>
-        </div>
-      </header>
-
-      <div className="px-6 py-8 md:px-16 space-y-8">
-        {err && <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-4">{err}</div>}
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <button onClick={() => router.push('/admin/products')} className="bg-white rounded-2xl shadow p-5 text-left hover:shadow-md transition">
-            <p className="text-sm text-gray-800">Gerenciar</p>
-            <p className="text-xl font-extrabold text-aviva-blue">Produtos</p>
-            <p className="text-sm text-gray-800 mt-1">Criar, editar, ativar/desativar.</p>
-          </button>
-
-          <button onClick={() => router.push('/admin/orders')} className="bg-white rounded-2xl shadow p-5 text-left hover:shadow-md transition">
-            <p className="text-sm text-gray-800">Acompanhar</p>
-            <p className="text-xl font-extrabold text-aviva-blue">Pedidos</p>
-            <p className="text-sm text-gray-800 mt-1">Status, itens e contato do cliente.</p>
-          </button>
-
-          <button onClick={() => void load()} className="bg-aviva-blue hover:bg-blue-600 text-white rounded-2xl shadow p-5 text-left transition">
-            <p className="text-sm text-white/90">Atualizar</p>
-            <p className="text-xl font-extrabold">Recarregar dados</p>
-            <p className="text-sm text-white/90 mt-1">Puxa pedidos e produtos.</p>
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          <StatCard title="Pedidos" value={stats.totalOrders} />
-          <StatCard title="Aguardando comp." value={stats.awaiting} />
-          <StatCard title="Em separação" value={stats.preparing} />
-          <StatCard title="Entregues" value={stats.delivered} />
-          <StatCard title="Produtos ativos" value={stats.activeProducts} />
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-white rounded-2xl shadow p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-extrabold text-aviva-blue">Últimos pedidos</h2>
-              <button onClick={() => router.push('/admin/orders')} className="text-sm font-semibold text-aviva-blue hover:underline">
-                Ver todos
-              </button>
-            </div>
-
+        <div className='grid gap-6 xl:grid-cols-[1.3fr_1fr]'>
+          <Panel title='Últimos pedidos' href='/admin/orders'>
             {loading ? (
-              <p className="text-gray-800">Carregando...</p>
+              <Skeleton />
             ) : orders.length === 0 ? (
-              <p className="text-gray-800">Nenhum pedido ainda.</p>
+              <Empty>Nenhum pedido ainda.</Empty>
             ) : (
-              <div className="space-y-3">
+              <ul className='divide-y divide-tinta/10'>
                 {orders.map((o) => (
-                  <button key={o.id} onClick={() => router.push('/admin/orders')} className="w-full text-left border rounded-xl p-4 hover:bg-gray-50 transition">
-                    <div className="flex justify-between items-center">
-                      <span className="font-extrabold text-aviva-blue text-sm">{o.customer_name}</span>
-                      <span className="font-extrabold text-aviva-blue text-sm">R$ {Number(o.total).toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between items-center mt-1">
-                      <span className="text-xs text-gray-800">{new Date(o.created_at).toLocaleString('pt-BR')}</span>
-                      <span className="text-xs font-semibold text-gray-800">{o.status}</span>
-                    </div>
-                    <div className="text-xs text-gray-800 mt-2">
-                      Itens: {(o.items ?? []).map((i) => i.name).filter(Boolean).join(', ') || '—'}
-                    </div>
-                  </button>
+                  <li key={o.id}>
+                    <Link
+                      href={`/admin/orders/${o.id}`}
+                      className='flex items-center gap-4 px-5 py-4 transition hover:bg-papel/60'
+                    >
+                      <div className='min-w-0 flex-1'>
+                        <p className='truncate font-semibold'>{o.customer_name}</p>
+                        <p className='mt-0.5 truncate text-xs text-tinta-suave'>
+                          {formatDateTime(o.created_at)} ·{' '}
+                          {o.items.map((i) => i.name).filter(Boolean).join(', ') || '—'}
+                        </p>
+                      </div>
+                      <StatusBadge status={o.status} className='hidden sm:inline-flex' />
+                      <span className='w-24 text-right font-semibold'>{formatBRL(o.total)}</span>
+                    </Link>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
-          </div>
+          </Panel>
 
-          <div className="bg-white rounded-2xl shadow p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-extrabold text-aviva-blue">Produtos recentes</h2>
-              <button onClick={() => router.push('/admin/products')} className="text-sm font-semibold text-aviva-blue hover:underline">
-                Ver todos
-              </button>
-            </div>
-
+          <Panel title='Produtos recentes' href='/admin/products'>
             {loading ? (
-              <p className="text-gray-800">Carregando...</p>
+              <Skeleton />
             ) : products.length === 0 ? (
-              <p className="text-gray-800">Nenhum produto ainda.</p>
+              <Empty>Nenhum produto ainda.</Empty>
             ) : (
-              <div className="space-y-3">
+              <ul className='divide-y divide-tinta/10'>
                 {products.map((p) => (
-                  <div key={p.id} className="border rounded-xl p-4 flex items-center justify-between">
-                    <div>
-                      <p className="font-extrabold text-aviva-blue text-sm">{p.name}</p>
-                      <p className="text-xs text-gray-800 mt-1">
-                        {p.type} •{' '}
-                        <span className={p.active ? 'text-green-700' : 'text-red-700'}>{p.active ? 'ativo' : 'inativo'}</span>
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-extrabold text-aviva-blue text-sm">R$ {Number(p.price).toFixed(2)}</p>
-                      <p className="text-xs text-gray-700">{new Date(p.created_at).toLocaleDateString('pt-BR')}</p>
-                    </div>
-                  </div>
+                  <li key={p.id}>
+                    <Link
+                      href={`/admin/products/${p.id}`}
+                      className='flex items-center gap-3 px-5 py-3 transition hover:bg-papel/60'
+                    >
+                      <SafeImg
+                        src={p.images[0] || PLACEHOLDER_IMG}
+                        alt=''
+                        className='h-11 w-11 shrink-0 rounded-lg bg-papel object-cover'
+                      />
+                      <div className='min-w-0 flex-1'>
+                        <p className='truncate font-semibold'>{p.name}</p>
+                        <p className='text-xs text-tinta-suave'>
+                          {PRODUCT_TYPE_LABEL[p.type] ?? p.type} ·{' '}
+                          <span className={p.active ? 'text-emerald-700' : 'text-red-600'}>
+                            {p.active ? 'ativo' : 'inativo'}
+                          </span>
+                        </p>
+                      </div>
+                      <span className='font-semibold'>{formatBRL(p.price)}</span>
+                    </Link>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
-          </div>
+          </Panel>
         </div>
       </div>
+    </>
+  );
+}
+
+function Stat({
+  title,
+  value,
+  loading,
+  destaque,
+}: {
+  title: string;
+  value: number;
+  loading: boolean;
+  destaque?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        'rounded-2xl p-5',
+        destaque ? 'ceu-noite text-white' : 'border border-tinta/10 bg-white'
+      )}
+    >
+      <p className={cn('text-xs', destaque ? 'text-nevoa' : 'text-tinta-suave')}>{title}</p>
+      <p className='mt-2 font-display text-4xl tabular-nums leading-none'>
+        {loading ? <span className='inline-block h-9 w-10 animate-pulse rounded bg-current opacity-10' /> : value}
+      </p>
+    </div>
+  );
+}
+
+function Panel({ title, href, children }: { title: string; href: string; children: React.ReactNode }) {
+  return (
+    <section className='cartao overflow-hidden'>
+      <div className='flex items-center justify-between border-b border-tinta/10 px-5 py-4'>
+        <h2 className='font-semibold'>{title}</h2>
+        <Link href={href} className='inline-flex items-center gap-1 text-sm font-semibold text-aviva-escuro hover:underline'>
+          Ver todos <ArrowRight className='h-4 w-4' />
+        </Link>
+      </div>
+      {children}
     </section>
   );
 }
 
-function StatCard({ title, value }: { title: string; value: number }) {
+function Skeleton() {
   return (
-    <div className="bg-white rounded-2xl shadow p-5">
-      <p className="text-xs text-gray-800">{title}</p>
-      <p className="text-2xl font-extrabold text-aviva-blue mt-1">{value}</p>
+    <div className='space-y-3 p-5'>
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className='h-12 animate-pulse rounded-xl bg-papel' />
+      ))}
     </div>
   );
+}
+
+function Empty({ children }: { children: React.ReactNode }) {
+  return <p className='px-5 py-10 text-center text-sm text-tinta-suave'>{children}</p>;
 }

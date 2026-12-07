@@ -1,56 +1,27 @@
 'use client';
 
+import SafeImg from '@/components/ui/SafeImg';
+import { RefreshCw } from 'lucide-react';
+import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { FaWhatsapp } from 'react-icons/fa';
+import PageHeader from '@/components/admin/PageHeader';
+import StatusBadge from '@/components/ui/StatusBadge';
 import { supabase } from '@/lib/supabaseClient';
-import type { Order, OrderItem } from '@/app/_types/shop';
-
-type Row = Record<string, unknown>;
-
-function asString(v: unknown, fallback = ''): string {
-  return typeof v === 'string' ? v : fallback;
-}
-function asNumber(v: unknown, fallback = 0): number {
-  return typeof v === 'number' ? v : Number(v ?? fallback) || fallback;
-}
-function asNullableString(v: unknown): string | null {
-  return v === null ? null : typeof v === 'string' ? v : null;
-}
-function asItems(v: unknown): OrderItem[] {
-  if (!Array.isArray(v)) return [];
-  return v.map((it) => {
-    const r = (it ?? {}) as Row;
-    return {
-      id: asString(r.id),
-      name: asString(r.name),
-      price: asNumber(r.price),
-      size: typeof r.size === 'string' ? r.size : null,
-    };
-  });
-}
-function normalizeOrder(row: Row): Order {
-  return {
-    id: asString(row.id),
-    created_at: asString(row.created_at),
-    total: asNumber(row.total),
-    status: asString(row.status, 'aguardando comprovante'),
-    customer_name: asString(row.customer_name, 'Cliente'),
-    customer_phone: asNullableString(row.customer_phone),
-    items: asItems(row.items),
-  };
-}
-
-const STATUS_OPTIONS = [
-  'aguardando comprovante',
-  'em separação',
-  'pronto para retirada',
-  'entregue',
-  'cancelado',
-] as const;
+import {
+  ORDER_COLUMNS,
+  ORDER_STATUSES,
+  PLACEHOLDER_IMG,
+  errorMessage,
+  formatBRL,
+  formatDateTime,
+  normalizeOrder,
+  statusTone,
+} from '@/lib/shop';
+import { cn } from '@/lib/utils';
+import type { Order } from '@/app/_types/shop';
 
 export default function AdminOrderDetailsPage() {
-  const router = useRouter();
   const params = useParams<{ id: string }>();
   const id = params?.id;
 
@@ -60,25 +31,14 @@ export default function AdminOrderDetailsPage() {
 
   const load = useCallback(async () => {
     if (!id) return;
-
     setLoading(true);
     setErrorMsg(null);
-
     try {
-      const res = await supabase
-        .from('orders')
-        .select('id,created_at,total,status,customer_name,customer_phone,items')
-        .eq('id', id)
-        .single();
-
+      const res = await supabase.from('orders').select(ORDER_COLUMNS).eq('id', id).single();
       if (res.error) throw res.error;
-
-      const row = res.data as unknown as Row;
-      setOrder(normalizeOrder(row));
+      setOrder(normalizeOrder(res.data as unknown as Record<string, unknown>));
     } catch (e: unknown) {
-      const msg =
-        (e as { message?: string })?.message ?? 'Erro ao carregar o pedido.';
-      setErrorMsg(msg);
+      setErrorMsg(errorMessage(e, 'Erro ao carregar o pedido.'));
       setOrder(null);
     } finally {
       setLoading(false);
@@ -89,22 +49,16 @@ export default function AdminOrderDetailsPage() {
     void load();
   }, [load]);
 
-  const itemsTotal = useMemo(() => {
-    if (!order) return 0;
-    return (order.items ?? []).reduce((acc, it) => acc + (it.price || 0), 0);
-  }, [order]);
+  const itemsTotal = useMemo(
+    () => (order?.items ?? []).reduce((acc, it) => acc + (it.price || 0), 0),
+    [order]
+  );
 
   const updateStatus = async (status: string) => {
     if (!order) return;
-
     const prev = order;
     setOrder({ ...order, status });
-
-    const { error } = await supabase
-      .from('orders')
-      .update({ status })
-      .eq('id', order.id);
-
+    const { error } = await supabase.from('orders').update({ status }).eq('id', order.id);
     if (error) {
       setOrder(prev);
       alert('Erro ao atualizar status: ' + error.message);
@@ -121,149 +75,109 @@ export default function AdminOrderDetailsPage() {
   };
 
   return (
-    <section className="min-h-screen bg-[#F8F8F8]">
-      <header className="bg-white shadow-sm px-6 py-4 flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-extrabold text-aviva-blue">
-            Pedido (Admin)
-          </h1>
-          <p className="text-sm text-gray-800">Detalhes do pedido.</p>
-        </div>
-
-        <div className="flex gap-2">
-          <Link
-            href="/admin/orders"
-            className="px-4 py-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-gray-900 font-semibold"
-          >
-            Voltar
-          </Link>
-
-          <button
-            onClick={() => router.push('/admin')}
-            className="px-4 py-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-gray-900 font-semibold"
-          >
-            Admin Home
+    <>
+      <PageHeader
+        title={order ? `Pedido de ${order.customer_name}` : 'Pedido'}
+        subtitle={order ? formatDateTime(order.created_at) : 'Detalhes do pedido.'}
+        back={{ href: '/admin/orders', label: 'Pedidos' }}
+        actions={
+          <button type='button' onClick={() => void load()} className='btn btn-vazado'>
+            <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} /> Recarregar
           </button>
-        </div>
-      </header>
+        }
+      />
 
-      <div className="px-6 py-8 md:px-16 space-y-6">
-        {errorMsg && (
-          <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-4">
-            {errorMsg}
-          </div>
-        )}
+      <div className='px-5 py-8 sm:px-8 lg:px-10'>
+        {errorMsg && <p className='aviso-erro mb-6'>{errorMsg}</p>}
 
         {loading ? (
-          <div className="bg-white rounded-2xl shadow p-6 text-gray-800">
-            Carregando...
+          <div className='grid gap-6 lg:grid-cols-[1.4fr_1fr]'>
+            <div className='h-72 animate-pulse rounded-2xl bg-white' />
+            <div className='h-56 animate-pulse rounded-2xl bg-white' />
           </div>
         ) : !order ? (
-          <div className="bg-white rounded-2xl shadow p-6 text-gray-800">
-            Pedido não encontrado.
-          </div>
+          <p className='cartao p-10 text-center text-tinta-suave'>Pedido não encontrado.</p>
         ) : (
-          <>
-            <div className="bg-white rounded-2xl shadow p-6">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div>
-                  <p className="text-sm text-gray-800">Cliente</p>
-                  <p className="text-xl font-extrabold text-aviva-blue">
-                    {order.customer_name}
-                  </p>
-                  <p className="text-sm text-gray-800 mt-1">
-                    {new Date(order.created_at).toLocaleString('pt-BR')}
-                  </p>
-                </div>
-
-                <div className="text-right">
-                  <p className="text-sm text-gray-800">Total</p>
-                  <p className="text-2xl font-extrabold text-aviva-blue">
-                    R$ {order.total.toFixed(2)}
-                  </p>
-                  <p className="text-xs text-gray-700">
-                    Soma itens: R$ {itemsTotal.toFixed(2)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-5 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-aviva-blue">
-                    Status:
-                  </span>
-                  <select
-                    value={order.status}
-                    onChange={(e) => updateStatus(e.target.value)}
-                    className="border rounded-xl p-2 text-sm"
-                  >
-                    {STATUS_OPTIONS.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="flex gap-2">
-                  {order.customer_phone && (
-                    <button
-                      onClick={openWhatsapp}
-                      className="px-4 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white font-extrabold"
-                    >
-                      WhatsApp
-                    </button>
-                  )}
-                  <button
-                    onClick={load}
-                    className="px-4 py-2 rounded-xl bg-aviva-blue hover:bg-blue-600 text-white font-extrabold"
-                  >
-                    Recarregar
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-2xl shadow p-6">
-              <h2 className="text-lg font-extrabold text-aviva-blue mb-4">
-                Itens
+          <div className='grid items-start gap-6 lg:grid-cols-[1.4fr_1fr]'>
+            <section className='cartao overflow-hidden'>
+              <h2 className='border-b border-tinta/10 px-5 py-4 font-semibold'>
+                Itens <span className='text-tinta-suave'>({order.items.length})</span>
               </h2>
-
               {order.items.length === 0 ? (
-                <p className="text-gray-800">Sem itens.</p>
+                <p className='px-5 py-10 text-center text-sm text-tinta-suave'>Sem itens.</p>
               ) : (
-                <div className="space-y-3">
+                <ul className='divide-y divide-tinta/10'>
                   {order.items.map((it, idx) => (
-                    <div
-                      key={`${it.id}-${idx}`}
-                      className="border rounded-xl p-4 flex justify-between items-center"
-                    >
-                      <div>
-                        <p className="font-extrabold text-aviva-blue">
+                    <li key={`${it.id}-${idx}`} className='flex items-center gap-4 px-5 py-4'>
+                      <SafeImg
+                        src={it.images?.[0] || PLACEHOLDER_IMG}
+                        alt=''
+                        className='h-14 w-12 shrink-0 rounded-lg bg-papel object-cover'
+                      />
+                      <div className='min-w-0 flex-1'>
+                        <p className='font-semibold'>
                           {it.name}
-                          {it.size ? (
-                            <span className="text-xs text-gray-700 font-semibold">
-                              {' '}
-                              ({it.size})
+                          {it.size && (
+                            <span className='ml-2 rounded-md bg-papel px-1.5 py-0.5 text-xs font-semibold text-tinta-suave'>
+                              {it.size}
                             </span>
-                          ) : null}
+                          )}
                         </p>
-                        <p className="text-xs text-gray-800">
+                        <p className='mt-0.5 truncate font-mono text-[11px] text-tinta-suave'>
                           ID: {it.id || '—'}
                         </p>
                       </div>
-
-                      <div className="font-extrabold text-aviva-blue">
-                        R$ {Number(it.price).toFixed(2)}
-                      </div>
-                    </div>
+                      <span className='font-semibold'>{formatBRL(it.price)}</span>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
-            </div>
-          </>
+              <div className='flex items-baseline justify-between border-t border-tinta/10 bg-papel/50 px-5 py-4'>
+                <span className='text-sm text-tinta-suave'>Soma dos itens: {formatBRL(itemsTotal)}</span>
+                <span className='font-display text-2xl'>{formatBRL(order.total)}</span>
+              </div>
+            </section>
+
+            <aside className='space-y-6'>
+              <section className='cartao p-5'>
+                <h2 className='text-xs font-semibold uppercase tracking-[0.16em] text-tinta-suave'>Status</h2>
+                <div className='mt-3'>
+                  <StatusBadge status={order.status} />
+                </div>
+                <label htmlFor='status' className='rotulo mt-5'>
+                  Alterar status
+                </label>
+                <select
+                  id='status'
+                  value={order.status}
+                  onChange={(e) => updateStatus(e.target.value)}
+                  className='campo'
+                >
+                  {!(ORDER_STATUSES as readonly string[]).includes(order.status) && (
+                    <option value={order.status}>{statusTone(order.status).label}</option>
+                  )}
+                  {ORDER_STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {statusTone(s).label}
+                    </option>
+                  ))}
+                </select>
+              </section>
+
+              <section className='cartao p-5'>
+                <h2 className='text-xs font-semibold uppercase tracking-[0.16em] text-tinta-suave'>Cliente</h2>
+                <p className='mt-3 font-display text-xl'>{order.customer_name}</p>
+                <p className='mt-1 text-sm text-tinta-suave'>{order.customer_phone ?? 'Sem telefone cadastrado'}</p>
+                {order.customer_phone && (
+                  <button type='button' onClick={openWhatsapp} className='btn btn-whats mt-5 w-full'>
+                    <FaWhatsapp className='h-4 w-4' /> Avisar pelo WhatsApp
+                  </button>
+                )}
+              </section>
+            </aside>
+          </div>
         )}
       </div>
-    </section>
+    </>
   );
 }

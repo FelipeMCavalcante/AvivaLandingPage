@@ -1,47 +1,55 @@
 'use client';
 
+import SafeImg from '@/components/ui/SafeImg';
 import Link from 'next/link';
+import { PLACEHOLDER_IMG, PRODUCT_TYPE_LABEL, formatBRL } from '@/lib/shop';
 import type { Product } from '../_services/products';
 
 export default function ProductCard({ product }: { product: Product }) {
-  // segurança extra (em dev evita crash)
   if (!product?.id) return null;
 
-  const image = product.images?.[0] ?? '/imgLoja/placeholder.jpg';
+  const image = product.images?.[0] || PLACEHOLDER_IMG;
+  const hoverImage = product.images?.[1];
 
   return (
     <Link
       href={`/store/${product.id}`}
       scroll={false}
-      className="group bg-white rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col overflow-hidden hover:-translate-y-1"
+      className='group flex flex-col rounded-3xl outline-none'
     >
-      <div className="relative aspect-[4/5] overflow-hidden bg-gray-100">
-        <img
+      <div className='relative aspect-[4/5] overflow-hidden rounded-3xl bg-papel-2'>
+        <SafeImg
           src={image}
           alt={product.name}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          loading='lazy'
+          className='absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.04]'
         />
-        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/5 transition-colors duration-300" />
+        {hoverImage && (
+          <SafeImg
+            src={hoverImage}
+            alt=''
+            loading='lazy'
+            className='absolute inset-0 h-full w-full object-cover opacity-0 transition duration-500 group-hover:opacity-100'
+          />
+        )}
+        <span className='absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-tinta backdrop-blur'>
+          {PRODUCT_TYPE_LABEL[product.type] ?? product.type}
+        </span>
+        <span className='absolute inset-x-3 bottom-3 translate-y-2 rounded-full bg-noite py-2.5 text-center text-sm font-semibold text-white opacity-0 transition duration-300 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100'>
+          Ver detalhes
+        </span>
       </div>
 
-      <div className="p-5 flex flex-col flex-grow">
-        <h3 className="font-bold text-gray-900 group-hover:text-aviva-blue transition-colors text-lg line-clamp-1">
-          {product.name}
-        </h3>
-
-        <p className="text-gray-500 text-sm mt-2 line-clamp-2 leading-relaxed mb-4 flex-grow">
-          {product.description}
-        </p>
-
-        <div className="mt-auto">
-          <p className="text-2xl font-extrabold text-aviva-blue">
-            R$ {Number(product.price).toFixed(2)}
-          </p>
-
-          <button className="w-full mt-4 bg-gray-50 text-aviva-blue font-semibold py-3 rounded-xl group-hover:bg-aviva-blue group-hover:text-white transition-all duration-300">
-            Ver detalhes
-          </button>
+      <div className='mt-4 flex items-start justify-between gap-3 px-1'>
+        <div className='min-w-0'>
+          <h3 className='truncate font-semibold text-tinta transition group-hover:text-aviva-escuro'>
+            {product.name}
+          </h3>
+          {product.description && (
+            <p className='mt-1 line-clamp-1 text-sm text-tinta-suave'>{product.description}</p>
+          )}
         </div>
+        <p className='shrink-0 font-display text-lg'>{formatBRL(product.price)}</p>
       </div>
     </Link>
   );

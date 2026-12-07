@@ -4,39 +4,151 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #0a1130;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-white font-sans text-tinta antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-chama ring-offset-2 ring-offset-transparent;
+  }
+
+  ::selection {
+    @apply bg-chama/40 text-tinta;
+  }
+
+  /* As âncoras do menu caem abaixo do cabeçalho fixo */
+  section[id] {
+    scroll-margin-top: 84px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
-body {
-  color: var(--foreground);
-  background: var(--background);
-}
+@layer components {
+  .container-aviva {
+    @apply mx-auto w-full max-w-7xl px-5 sm:px-8;
+  }
 
-#Serie {
-  scroll-margin-top:100px;
-}
-#Eventos {
-  scroll-margin-top:100px;
-}
-#Us {
-  scroll-margin-top:120px;
-}
-#Santos {
-  scroll-margin-top:262px;
-}
-#Projects {
-  scroll-margin-top:102px;
-}
-#Insta {
-  scroll-margin-top:85px;
-}
-#Contact {
-  scroll-margin-top:115px;
+  /* Rótulo pequeno acima dos títulos */
+  .olho {
+    @apply inline-flex items-center gap-2.5 text-[0.72rem] font-semibold uppercase tracking-[0.2em] text-chama;
+  }
+  .olho::before {
+    content: '';
+    @apply h-px w-6 bg-current;
+  }
+
+  .titulo {
+    @apply font-display text-[2.1rem] leading-[0.98] tracking-[-0.02em] sm:text-5xl lg:text-6xl;
+  }
+
+  .palavra {
+    @apply font-serif font-normal italic tracking-normal;
+  }
+
+  /* Botões */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold transition duration-200 active:scale-[.98] disabled:pointer-events-none disabled:opacity-60;
+  }
+  .btn-lg {
+    @apply px-6 py-3.5 text-[0.95rem];
+  }
+  .btn-sm {
+    @apply px-3.5 py-2 text-[0.82rem];
+  }
+  .btn-chama {
+    @apply bg-chama text-noite hover:bg-chama-clara;
+  }
+  .btn-aviva {
+    @apply bg-aviva text-white hover:bg-aviva-escuro;
+  }
+  .btn-tinta {
+    @apply bg-noite text-white hover:bg-noite-3;
+  }
+  .btn-vazado-claro {
+    @apply border border-white/30 text-white hover:border-white hover:bg-white/5;
+  }
+  .btn-vazado {
+    @apply border border-tinta/15 bg-white text-tinta hover:border-tinta/40;
+  }
+  .btn-perigo {
+    @apply bg-red-600 text-white hover:bg-red-700;
+  }
+  .btn-whats {
+    @apply bg-[#25D366] text-noite hover:bg-[#3be37a];
+  }
+
+  /* Formulários */
+  .rotulo {
+    @apply mb-1.5 block text-[0.8rem] font-semibold text-tinta;
+  }
+  .campo {
+    @apply w-full rounded-xl border border-tinta/15 bg-white px-3.5 py-3 text-[0.95rem] text-tinta outline-none transition placeholder:text-tinta-suave/60 focus:border-aviva focus:ring-4 focus:ring-aviva/15;
+  }
+  .ajuda {
+    @apply mt-1.5 text-xs text-tinta-suave;
+  }
+
+  .cartao {
+    @apply rounded-2xl border border-tinta/10 bg-white shadow-cartao;
+  }
+
+  .aviso-erro {
+    @apply rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700;
+  }
+
+  .sem-barra {
+    scrollbar-width: none;
+  }
+  .sem-barra::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Brilho de fundo das áreas escuras */
+  .ceu-noite {
+    background:
+      radial-gradient(70% 55% at 50% 120%, rgba(244, 169, 60, 0.28), transparent 68%),
+      radial-gradient(55% 45% at 6% -8%, rgba(56, 113, 254, 0.32), transparent 70%),
+      #0a1130;
+  }
+
+  .grao {
+    position: relative;
+    isolation: isolate;
+  }
+  .grao::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.06;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
 }

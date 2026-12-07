@@ -1,181 +1,91 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { supabase } from '@/lib/supabaseClient';
-
-import StoreHeader from './_components/StoreHeader';
-import StoreFooter from './_components/StoreFooter';
+import type { ProductType } from '@/app/_types/shop';
+import { PRODUCT_TYPE_LABEL } from '@/lib/shop';
+import { cn } from '@/lib/utils';
 import ProductGrid from './_components/ProductGrid';
-import CartDrawer from './_components/CartDrawer';
-import AccountDrawer from './_components/AccountDrawer';
-import ProfileModal from './_components/ProfileModal';
-import OrdersModal from './_components/OrdersModal';
-import CheckoutModal from './_components/CheckoutModal';
-
-import { useCart } from './_context/CartContext';
-import { OrderItem } from '@/app/_types/shop';
 import { listProducts, type Product } from './_services/products';
 
-const ADMIN_EMAIL = 'felipe.de.moraes.cavalcante@gmail.com';
+type Filtro = 'todos' | ProductType;
 
 export default function StorePage() {
-  const router = useRouter();
-  const { isCartOpen, closeCart } = useCart();
-
   const [products, setProducts] = useState<Product[]>([]);
-  const [loadingProducts, setLoadingProducts] = useState(true);
-
-  const [accountOpen, setAccountOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [ordersOpen, setOrdersOpen] = useState(false);
-  const [checkoutData, setCheckoutData] = useState<{ items: OrderItem[], total: number } | null>(null);
-
-  const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [userName, setUserName] = useState<string>('');
-  const [userPhone, setUserPhone] = useState<string>('');
-
-  const isAdmin = useMemo(
-    () => (userEmail ? userEmail.toLowerCase() === ADMIN_EMAIL.toLowerCase() : false),
-    [userEmail]
-  );
-
-  const loadProducts = async () => {
-    setLoadingProducts(true);
-    try {
-      const data = await listProducts();
-      setProducts(Array.isArray(data) ? data.filter(Boolean) : []);
-    } finally {
-      setLoadingProducts(false);
-    }
-  };
-
-  const loadUser = async () => {
-    const { data } = await supabase.auth.getUser();
-    const u = data.user;
-
-    if (!u) {
-      setUserEmail(null);
-      setUserName('');
-      setUserPhone('');
-      return;
-    }
-
-    const meta = u.user_metadata ?? {};
-    setUserEmail(u.email ?? null);
-    setUserName(typeof meta.name === 'string' ? meta.name : '');
-    setUserPhone(typeof meta.phone === 'string' ? meta.phone : '');
-  };
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [filtro, setFiltro] = useState<Filtro>('todos');
 
   useEffect(() => {
-    loadProducts();
-    loadUser();
+    (async () => {
+      setLoading(true);
+      try {
+        const data = await listProducts();
+        setProducts(Array.isArray(data) ? data.filter(Boolean) : []);
+      } catch {
+        setError(true);
+      } finally {
+        setLoading(false);
+      }
+    })();
   }, []);
 
-  const openAccount = async () => {
-    await loadUser();
-
-    const { data } = await supabase.auth.getUser();
-    if (!data.user) {
-      router.push('/login?from=store');
-      return;
-    }
-
-    setAccountOpen(true);
-  };
-
-  const logout = async () => {
-    await supabase.auth.signOut();
-    setAccountOpen(false);
-    setProfileOpen(false);
-    setOrdersOpen(false);
-    await loadUser();
-    router.push('/store');
-  };
+  // só mostra filtros dos tipos que existem no catálogo
+  const tipos = useMemo(
+    () => Array.from(new Set(products.map((p) => p.type))) as ProductType[],
+    [products]
+  );
+  const visiveis = filtro === 'todos' ? products : products.filter((p) => p.type === filtro);
 
   return (
-    <section className="bg-gray-50 min-h-screen flex flex-col">
-      <StoreHeader onOpenAccount={openAccount} />
-
-      {/* Hero Section */}
-      <div className="bg-gradient-to-r from-aviva-blue to-blue-600 text-white pt-24 pb-32 px-6 text-center">
-        <div className="max-w-3xl mx-auto space-y-6">
-          <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight">
-            Bem-vindo à Loja Aviva
+    <>
+      <section className='ceu-noite grao overflow-hidden text-white'>
+        <div className='container-aviva pb-24 pt-14 sm:pb-28 sm:pt-20'>
+          <p className='olho'>Loja Aviva</p>
+          <h1 className='mt-5 max-w-3xl font-display text-5xl leading-[0.95] tracking-[-0.02em] sm:text-6xl lg:text-7xl'>
+            Vista o que você <span className='palavra text-chama'>vive</span>.
           </h1>
-          <p className="text-lg md:text-xl text-blue-100 max-w-2xl mx-auto">
-            Descubra nossa coleção exclusiva. Moda, estilo e qualidade que você merece, tudo em um só lugar.
+          <p className='mt-6 max-w-xl text-lg text-nevoa-clara'>
+            Camisas e itens do Movimento Aviva. Escolha, finalize o pedido e combine o pagamento
+            pelo WhatsApp.
           </p>
         </div>
-      </div>
+      </section>
 
-      <main className="flex-grow -mt-20 z-10 relative px-6">
-        <div className="max-w-7xl mx-auto">
-          {/* Featured Products / Grid */}
-          <div className="bg-white rounded-3xl shadow-xl p-6 md:p-12 mb-16">
-            <h2 className="text-2xl font-bold text-gray-900 mb-8 border-l-4 border-aviva-blue pl-4">
-              Produtos em Destaque
-            </h2>
-            <ProductGrid products={products} loading={loadingProducts} />
+      <section id='produtos' className='container-aviva relative z-10 -mt-12 sm:-mt-14'>
+        <div className='rounded-[2rem] bg-white p-5 shadow-cartao sm:p-8 lg:p-10'>
+          <div className='mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between'>
+            <h2 className='font-display text-2xl'>Produtos</h2>
+            {tipos.length > 1 && (
+              <div role='group' aria-label='Filtrar por tipo' className='flex flex-wrap gap-2'>
+                {(['todos', ...tipos] as Filtro[]).map((t) => (
+                  <button
+                    key={t}
+                    type='button'
+                    onClick={() => setFiltro(t)}
+                    aria-pressed={filtro === t}
+                    className={cn(
+                      'rounded-full px-4 py-2 text-sm font-medium transition',
+                      filtro === t
+                        ? 'bg-noite text-white'
+                        : 'bg-papel text-tinta-suave hover:text-tinta'
+                    )}
+                  >
+                    {t === 'todos' ? 'Todos' : PRODUCT_TYPE_LABEL[t] ?? t}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
+
+          {error ? (
+            <p className='aviso-erro'>
+              Não foi possível carregar os produtos agora. Atualize a página em instantes.
+            </p>
+          ) : (
+            <ProductGrid products={visiveis} loading={loading} />
+          )}
         </div>
-      </main>
-
-      <StoreFooter />
-
-      {/* Carrinho */}
-      {isCartOpen && (
-        <CartDrawer
-          onClose={closeCart}
-          onFinish={(items, total) => setCheckoutData({ items, total })}
-        />
-      )}
-
-      {/* Modal Checkout (WhatsApp) */}
-      {checkoutData && (
-        <CheckoutModal
-          items={checkoutData.items}
-          total={checkoutData.total}
-          onClose={() => setCheckoutData(null)}
-        />
-      )}
-
-      {/* Drawer da conta */}
-      {accountOpen && (
-        <AccountDrawer
-          userEmail={userEmail}
-          userName={userName || null}
-          isAdmin={isAdmin}
-          onClose={() => setAccountOpen(false)}
-          onOpenProfile={() => {
-            setAccountOpen(false);
-            setProfileOpen(true);
-          }}
-          onOpenOrders={() => {
-            setAccountOpen(false);
-            setOrdersOpen(true);
-          }}
-          onGoAdmin={() => router.push('/admin')}
-          onLogout={logout}
-        />
-      )}
-
-      {/* Modal Perfil */}
-      {profileOpen && (
-        <ProfileModal
-          initialName={userName}
-          initialPhone={userPhone}
-          email={userEmail}
-          onClose={() => setProfileOpen(false)}
-          onSaved={(name, phone) => {
-            setUserName(name);
-            setUserPhone(phone);
-          }}
-        />
-      )}
-
-      {/* Modal Pedidos */}
-      {ordersOpen && <OrdersModal onClose={() => setOrdersOpen(false)} />}
-    </section>
+      </section>
+    </>
   );
 }

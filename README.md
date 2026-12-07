@@ -1,42 +1,30 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Movimento Aviva — site, loja e admin
 
-## Getting Started
+Site do Movimento Aviva (Paróquia Nossa Senhora da Glória, Fortaleza-CE), feito em Next.js 15 + Tailwind + Supabase.
 
-First, run the development server:
+## Rotas
+
+| Rota | O que é |
+|---|---|
+| `/` | Site institucional: movimento, séries (playlist, fotos e PDF de direcionamento), eventos, benfeitoria (Pix) e grupo do WhatsApp |
+| `/store` | Loja: catálogo com filtro, produto em modal (`/store/[id]` também abre como página), carrinho, conta, perfil, histórico de pedidos e envio do pedido pelo WhatsApp |
+| `/login`, `/register` | Acesso com Supabase Auth |
+| `/admin` | Painel (só o e-mail de admin): visão geral, pedidos com filtro/busca/status, detalhe do pedido com aviso pelo WhatsApp, produtos (criar, editar, ativar/desativar) |
+
+## Onde editar
+
+- **Conteúdo do site** (séries, eventos, redes, Pix): `src/lib/site.ts`
+- **Configurações da loja** (e-mail admin, WhatsApp da loja, status de pedido): `src/lib/shop.ts`
+- **Cores e fontes**: `tailwind.config.ts` e `src/app/globals.css`
+
+Identidade: azul-noite `#0A1130`, azul Aviva `#3871FE`, âmbar da chama `#F4A93C`. Fontes: Neue Machina (títulos), Onest (texto), Instrument Serif (Palavra/destaques). Todas empacotadas no projeto, sem depender do Google Fonts no build.
+
+## Rodar
 
 ```bash
-npm run dev
-# or
+yarn
+cp .env.example .env.local   # preencha com as chaves do Supabase
 yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-# PersonalLandingPage
-# PersonalLandingPage
-# PersonalLandingPage
-# PersonalLandingPage
-# PersonalLandingPage
-# AVIVA---LP
+Variáveis: `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY`.

@@ -1,59 +1,64 @@
 'use client';
 
-import { FaUserCircle } from 'react-icons/fa';
-import { useCart } from '../_context/CartContext';
+import { ArrowLeft, ShoppingBag, UserRound } from 'lucide-react';
 import Link from 'next/link';
+import Logo from '@/components/ui/Logo';
+import { useCart } from '../_context/CartContext';
 
 export default function StoreHeader({
   onOpenAccount,
+  userName,
 }: {
   onOpenAccount: () => void;
+  userName?: string | null;
 }) {
   const { cart, toggleCart } = useCart();
+  const firstName = userName?.split(/[ @]/)[0];
 
   return (
-    <header className="sticky top-0 z-50 bg-white shadow-sm border-b border-gray-100">
-      <div className="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
-        {/* Logo */}
-        <Link href="/store" className="flex items-center gap-3 group">
-          <img
-            src="/avivablue.png"
-            alt="Logo Aviva"
-            className="h-10 object-contain group-hover:opacity-80 transition-opacity"
-          />
-          <span className="text-aviva-blue text-xl font-bold tracking-tight">
-            Store
+    <header className='sticky top-0 z-40 border-b border-white/10 bg-noite/90 text-white backdrop-blur-xl'>
+      <div className='container-aviva flex h-16 items-center gap-4'>
+        <Link href='/store' className='flex items-center gap-3' aria-label='Loja Aviva — início'>
+          <Logo tone='claro' className='h-7' />
+          <span className='rounded-full border border-chama/50 px-2.5 py-0.5 text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-chama'>
+            Loja
           </span>
         </Link>
 
-        {/* Actions */}
-        <div className="flex items-center gap-6">
-          {/* Carrinho */}
+        <Link
+          href='/'
+          className='ml-6 hidden items-center gap-1.5 text-sm text-nevoa transition hover:text-white md:inline-flex'
+        >
+          <ArrowLeft className='h-4 w-4' />
+          Voltar ao site
+        </Link>
+
+        <div className='ml-auto flex items-center gap-1.5'>
           <button
-            onClick={toggleCart}
-            className="relative group p-2 rounded-full hover:bg-gray-50 transition"
+            type='button'
+            onClick={onOpenAccount}
+            className='inline-flex h-10 items-center gap-2 rounded-full px-3 text-sm text-nevoa-clara transition hover:bg-white/10 hover:text-white'
+            title='Minha conta'
           >
-            <div className="relative">
-              <img
-                src="/imgLoja/carro.png"
-                alt="Carrinho"
-                className="w-7 h-7 object-contain opacity-90 group-hover:opacity-100 transition"
-              />
-              {cart.length > 0 && (
-                <span className="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] font-bold rounded-full h-5 w-5 flex items-center justify-center border-2 border-white">
-                  {cart.length}
-                </span>
-              )}
-            </div>
+            <UserRound className='h-5 w-5' />
+            <span className='hidden max-w-[10rem] truncate sm:inline'>
+              {firstName ? `Olá, ${firstName}` : 'Entrar'}
+            </span>
           </button>
 
-          {/* Perfil */}
           <button
-            onClick={onOpenAccount}
-            className="text-gray-400 hover:text-aviva-blue transition transform hover:scale-105"
-            title="Minha conta"
+            type='button'
+            onClick={toggleCart}
+            className='relative inline-flex h-10 items-center gap-2 rounded-full bg-white/10 pl-3 pr-4 text-sm font-semibold transition hover:bg-white/15'
+            aria-label={`Abrir carrinho, ${cart.length} ${cart.length === 1 ? 'item' : 'itens'}`}
           >
-            <FaUserCircle size={28} />
+            <ShoppingBag className='h-5 w-5' />
+            <span className='hidden sm:inline'>Carrinho</span>
+            {cart.length > 0 && (
+              <span className='grid h-5 min-w-5 place-items-center rounded-full bg-chama px-1.5 text-[11px] font-bold text-noite'>
+                {cart.length}
+              </span>
+            )}
           </button>
         </div>
       </div>

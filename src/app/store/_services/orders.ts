@@ -4,7 +4,7 @@ import type { CartItem } from '../_context/CartContext';
 export type OrderStatus =
   | 'aguardando comprovante'
   | 'em separação'
-  | 'pronto'
+  | 'pronto para retirada'
   | 'entregue'
   | 'cancelado';
 
